@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quadrupole Fly-Through: Look Test</title>
+<meta name="description" content="Fly through a quadrupole mass filter behind three ions, or watch their paths from outside.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23111'/%3E%3Cg fill='%23c9c7c1'%3E%3Ccircle cx='16' cy='6' r='5'/%3E%3Ccircle cx='16' cy='26' r='5'/%3E%3Ccircle cx='6' cy='16' r='5'/%3E%3Ccircle cx='26' cy='16' r='5'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='2.5' fill='%237df08c'/%3E%3C/svg%3E">
+<style>
+  :root { --knob: 22px; color-scheme: dark; font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  html, body { margin: 0; height: 100%; background: #050505; color: #f2f1ee; overflow: hidden; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; }
+  .bar { display: flex; align-items: flex-end; gap: 22px; position: fixed; left: 0; right: 0; bottom: 0; padding: 28px max(20px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); background: linear-gradient(transparent, rgba(0,0,0,.72) 45%); }
+  .track { flex: 1; min-width: 0; } .info { display: flex; justify-content: space-between; min-height: 1.4em; font-variant-numeric: tabular-nums; }
+  #pos { display: block; width: 100%; margin: 0; min-height: 44px; accent-color: #e8672f; }
+  button, select { font: inherit; color: inherit; min-height: 44px; border-radius: 8px; border: 1px solid #8a8884; background: #1d1c1b; padding: 0 14px; }
+  #play { min-width: 92px; background: #f2f1ee; color: #15181c; font-weight: 600; border-color: transparent; }
+  label { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; }
+  input[type=range] { -webkit-appearance: none; appearance: none; background: none; --p: calc(var(--knob) / 2 + var(--f, 0) * (100% - var(--knob))); --track: linear-gradient(to right, #e8672f var(--p), #7a7772 var(--p)); }
+  input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--track); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: var(--knob); height: var(--knob); margin-top: calc(3px - var(--knob) / 2); border-radius: 50%; background: #e8672f; }
+  input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--track); }
+  input[type=range]::-moz-range-thumb { width: var(--knob); height: var(--knob); border: 0; border-radius: 50%; background: #e8672f; }
+  #rf { position: relative; z-index: 1; } #limits { grid-column: 1 / -1; } #limits .note { margin: 0; } #lines { position: relative; height: 22px; }
+  #lines i { position: absolute; left: calc(var(--knob) / 2 + var(--at) * (100% - var(--knob))); transform: translateX(-50%); font-size: 14px; font-weight: 600; line-height: 22px; font-style: normal; font-variant-numeric: tabular-nums; }
+  #lines i::before { content: ""; position: absolute; left: 50%; margin-left: -1.5px; bottom: 21px; width: 3px; height: 35px; border-radius: 1.5px; background: var(--c); }
+  @media (pointer: coarse) { :root { --knob: 28px; } }
+  fieldset { border: 0; margin: 8px 0 0; padding: 0; } fieldset label { display: flex; min-height: 40px; } input[type=radio] { width: 20px; height: 20px; margin: 0; accent-color: #e8672f; } input:disabled { opacity: .35; }
+  :focus-visible { outline: 3px solid #ffb48f; outline-offset: 2px; }
+  #fps { font-size: 14px; color: #c9c7c1; }
+  #left, #beam { position: fixed; top: max(14px, env(safe-area-inset-top)); } #results, #field, #beam { background: rgba(8,8,8,.74); border-radius: 10px; }
+  #left { left: max(14px, env(safe-area-inset-left)); display: grid; gap: 10px; justify-items: start; } #results { padding: 8px 14px; }
+  #field { width: 320px; padding: 0 14px; box-sizing: border-box; } #surface { display: block; width: 100%; height: 240px; } #scale { display: block; width: 100%; height: 100px; margin-bottom: 12px; } #field p { margin: 6px 0; } #field p:last-child { margin: 0 0 12px; }
+  table { border-collapse: collapse; } th, td { text-align: left; font-weight: 400; padding: 3px 14px 3px 0; } td:last-child, thead th:last-child { padding-right: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  thead th { font-size: 14px; color: #c9c7c1; } #results td:nth-child(2) { min-width: 14.5em; }
+  th i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--c); margin-right: 9px; }
+  #beam { right: max(14px, env(safe-area-inset-right)); width: 290px; padding: 0 14px; }
+  #beam[open] { padding-bottom: 12px; }
+  summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; } summary::before { content: "▸"; margin-right: 8px; } [open] > summary::before { content: "▾"; }
+  .stack { display: grid; grid-template-columns: 1fr auto; align-items: center; margin-top: 8px; min-height: 0; gap: 2px 8px; }
+  .stack label { min-height: 0; } .stack input, .stack select, .note { grid-column: 1 / -1; width: 100%; box-sizing: border-box; min-width: 0; }
+  .stack input { min-height: 36px; margin: 0; accent-color: #e8672f; } .note { font-size: 14px; color: #c9c7c1; } output { font-variant-numeric: tabular-nums; }
+  @media (max-width: 700px) { #beam { top: auto; bottom: 165px; right: auto; left: 14px; max-height: calc(100vh - 307px); max-height: calc(100dvh - 307px); overflow-y: auto; } #results { font-size: 14px; padding: 6px 10px; } th, td { white-space: nowrap; padding-right: 8px; } #results td:nth-child(2) { min-width: 0; } .bar { flex-wrap: wrap; justify-content: space-between; gap: 8px; } .track { order: -1; flex-basis: 100%; } .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+  #names { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  #names span { position: absolute; transform: translate(-50%, -50%); padding: 1px 8px; border-radius: 6px; background: rgba(8,8,8,.74); font-size: 14px; white-space: nowrap; } #names .above { transform: translate(-50%, calc(-100% - 6px)); }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+</style>
+<!-- ?v= tags: change all of them to a new value with every release so browsers fetch the new files. -->
+<script type="importmap">{ "imports": {
+  "three": "./vendor/three/three.module.min.js",
+  "./js/color.js": "./js/color.js?v=20261225-1",
+  "./js/cutaway.js": "./js/cutaway.js?v=20261225-1",
+  "./js/dimensions.js": "./js/dimensions.js?v=20261225-1",
+  "./js/field.js": "./js/field.js?v=20261225-1",
+  "./js/model.js": "./js/model.js?v=20261225-1",
+  "./js/physics.js": "./js/physics.js?v=20261225-1",
+  "./js/post.js": "./js/post.js?v=20261225-1",
+  "./js/resolution.js": "./js/resolution.js?v=20261225-1",
+  "./js/shaders.js": "./js/shaders.js?v=20261225-1",
+  "./js/rod-fields.js": "./js/rod-fields.js?v=20261225-1"
+} }</script>
+</head>
+<body>
+<h1 class="vh">Quadrupole Fly-Through: Look Test</h1>
+<canvas id="view" role="img" aria-label="A flight through the hole in the entrance plate, between the four quadrupole rods, to the detector"></canvas>
+<div id="names" aria-hidden="true" hidden></div>
+<p id="loading">Loading…</p>
+<div id="left">
+<section id="results" aria-label="What happens to each ion">
+  <table>
+    <thead><tr><th scope="col">Ion</th><th scope="col">This ion</th><th scope="col">Whole beam</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><i style="--c:#6fb0ff"></i>m/z 95</th><td id="fate0"></td><td id="pct0"></td></tr>
+      <tr><th scope="row"><i style="--c:#7df08c"></i>m/z 100</th><td id="fate1"></td><td id="pct1"></td></tr>
+      <tr><th scope="row"><i style="--c:#ff8a4a"></i>m/z 105</th><td id="fate2"></td><td id="pct2"></td></tr>
+    </tbody>
+  </table>
+</section>
+<details id="field" open>
+  <summary>Potential energy between the rods</summary>
+  <canvas id="surface" role="img" aria-label="A saddle-shaped energy surface across the rods, with hills toward one pair of rods and valleys toward the other, swapping every half RF cycle. The three ions sit on it."></canvas>
+  <p class="note">Height is the ion's potential energy at that point in space. Volts are measured from the axis, which is at <span id="axis"></span>.</p>
+  <canvas id="scale" role="img" aria-label="Color scale. The left and right rods swing further toward pushing and the top and bottom rods further toward pulling."></canvas>
+</details>
+</div>
+<details id="beam" open>
+  <summary>Beam settings</summary>
+  <label class="stack" for="example">Examples
+    <select id="example">
+      <option value="">Choose one to fly it</option>
+      <option value="sharp">97% tune: only m/z 100</option>
+      <option value="loose">92% tune: m/z 105 gets through</option>
+      <option value="few">Fast ions: m/z 105 gets through</option>
+      <option value="many">Slow ions: only m/z 100</option>
+      <option value="guide">Ion guide: all three get through</option>
+      <option value="high">Ion guide, high RF: m/z 95 is lost</option>
+    </select></label>
+  <fieldset><legend class="vh">Mode</legend>
+    <label><input type="radio" name="mode" value="filter" checked>Mass filter: RF and DC</label>
+    <label><input type="radio" name="mode" value="guide">Ion guide: RF only</label></fieldset>
+  <div class="stack"><label for="tune">Percent tune</label><output id="tuneOut" for="tune"></output><input id="tune" type="range" min="80" max="99.5" step="0.5"></div>
+  <div class="stack"><label for="rf">RF amplitude</label><output id="rfOut" for="rf"></output><input id="rf" type="range" min="135" max="195" step="0.5" aria-describedby="limits">
+    <div id="limits" hidden><div id="lines" aria-hidden="true"></div><p class="note">Each m/z goes unstable above its line.<span class="vh" id="limitText"></span></p></div></div>
+  <div class="stack"><label for="ev">Ion energy</label><output id="evOut" for="ev"></output><input id="ev" type="range" min="5" max="50" step="5"></div>
+</details>
+<div class="bar" id="bar">
+  <button id="play" type="button">Fly</button>
+  <button id="swap" type="button">Cutaway view</button>
+  <div class="track">
+    <div class="info"><span id="where"></span><span id="fps"></span></div>
+    <input id="pos" type="range" aria-label="Position along the flight">
+  </div>
+  <label><span class="word">Playback</span> <select id="speed"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+</div>
+<script type="module" src="js/main.js?v=20261225-1"></script>
+<script data-goatcounter="https://instrumentalteaching.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>
