@@ -157,6 +157,11 @@ function setView(outside) {
   setClock(0); state.t = Math.min(Math.max(t, clock.start), clock.end); fitCutaway(); dirty = true;
 }
 $('swap').onclick = () => setView(!state.outside);
+
+// ── Clear view: hides everything but the controls along the bottom, and gives the picture the whole window ──
+let clear = false;
+function setClear(on) { clear = on; document.body.classList.toggle('clear', on); $('panels').textContent = on ? 'Show panels' : 'Hide panels'; fitCutaway(); dirty = true; }
+$('panels').onclick = () => setClear(!clear);
 let last = 0, acc = 0, frames = 0;
 addEventListener('resize', resize);
 
@@ -179,7 +184,7 @@ addEventListener('keydown', (e) => { if (e.code === 'Space' && !/BUTTON|SELECT/.
 // ── Energy surface: every ion at the same moment ──
 const drawField = makeField($('surface')), highest = volts(+$('tune').max, +$('rf').max), drawScale = makeScale($('scale'), highest.U + highest.V);
 function updateField() {
-  if (!$('field').open) return;
+  if (clear || !$('field').open) return;
   const { t } = state;
   drawScale(options(), t);
   drawField(options(), t, IONS.map(({ path }) => { const [x, y, s] = path.at(t); return s < 0 || (path.fate === 'through' && s > D.rodL) ? null : { x, y, hit: t >= path.tEnd }; }));
@@ -207,7 +212,7 @@ studioTexture().then((t) => {
   shared.uStudio.value = t; cutaway.light(t);
   setBeam({ dc: q.get('dc') !== '0', tune: +(q.get('tune') || NORMAL.tune), rf: +(q.get('rf') || RF_SET), eV: +(q.get('ev') || NORMAL.eV) });
   if (q.has('view') ? q.get('view') === 'cutaway' : matchMedia('(prefers-reduced-motion: reduce)').matches) { setView(true); state.t = clock.end; }       // still, with the whole paths
-  if (q.has('s')) state.t = clock.when(+q.get('s')); resize(); $('loading').remove(); requestAnimationFrame(tick);
+  if (q.has('s')) state.t = clock.when(+q.get('s')); resize(); setClear(q.get('panels') === '0'); $('loading').remove(); requestAnimationFrame(tick);
 }).catch((e) => { $('loading').textContent = 'The 3D view could not start: ' + e.message; });
 marks.onUpdate = () => { dirty = true; }; THREE.DefaultLoadingManager.onLoad = () => { dirty = true; };
-window.look = { state, cutaway, setView, shared, post, scene, camera, renderer, IONS, draw, setBeam, beamIn, setS(s) { state.t = clock.when(s); draw(); } };
+window.look = { state, setClear, cutaway, setView, shared, post, scene, camera, renderer, IONS, draw, setBeam, beamIn, setS(s) { state.t = clock.when(s); draw(); } };

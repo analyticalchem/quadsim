@@ -42,24 +42,26 @@
   .stack { display: grid; grid-template-columns: 1fr auto; align-items: center; margin-top: 8px; min-height: 0; gap: 2px 8px; }
   .stack label { min-height: 0; } .stack input, .stack select, .note { grid-column: 1 / -1; width: 100%; box-sizing: border-box; min-width: 0; }
   .stack input { min-height: 36px; margin: 0; accent-color: #e8672f; } .note { font-size: 14px; color: #c9c7c1; } output { font-variant-numeric: tabular-nums; }
-  @media (max-width: 700px) { #beam { top: auto; bottom: 165px; right: auto; left: 14px; max-height: calc(100vh - 307px); max-height: calc(100dvh - 307px); overflow-y: auto; } #results { font-size: 14px; padding: 6px 10px; } th, td { white-space: nowrap; padding-right: 8px; } #results td:nth-child(2) { min-width: 0; } .bar { flex-wrap: wrap; justify-content: space-between; gap: 8px; } .track { order: -1; flex-basis: 100%; } .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+  @media (max-width: 700px) { #beam { top: auto; bottom: 165px; right: auto; left: 14px; max-height: calc(100vh - 307px); max-height: calc(100dvh - 307px); overflow-y: auto; } #results { font-size: 14px; padding: 6px 10px; } th, td { white-space: nowrap; padding-right: 8px; } #results td:nth-child(2) { min-width: 0; } .bar { flex-wrap: wrap; justify-content: space-between; gap: 8px 6px; } .bar button, .bar select { font-size: 14px; padding: 0 7px; } #play { min-width: 54px; } .track { order: -1; flex-basis: 100%; } .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
   #names { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
   #names span { position: absolute; transform: translate(-50%, -50%); padding: 1px 8px; border-radius: 6px; background: rgba(8,8,8,.74); font-size: 14px; white-space: nowrap; } #names .above { transform: translate(-50%, calc(-100% - 6px)); }
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* Clear view: only the controls along the bottom stay */
+  .clear :is(#left, #beam, #names, .info) { display: none; }
 </style>
 <!-- ?v= tags: change all of them to a new value with every release so browsers fetch the new files. -->
 <script type="importmap">{ "imports": {
   "three": "./vendor/three/three.module.min.js",
-  "./js/color.js": "./js/color.js?v=20261225-1",
-  "./js/cutaway.js": "./js/cutaway.js?v=20261225-1",
-  "./js/dimensions.js": "./js/dimensions.js?v=20261225-1",
-  "./js/field.js": "./js/field.js?v=20261225-1",
-  "./js/model.js": "./js/model.js?v=20261225-1",
-  "./js/physics.js": "./js/physics.js?v=20261225-1",
-  "./js/post.js": "./js/post.js?v=20261225-1",
-  "./js/resolution.js": "./js/resolution.js?v=20261225-1",
-  "./js/shaders.js": "./js/shaders.js?v=20261225-1",
-  "./js/rod-fields.js": "./js/rod-fields.js?v=20261225-1"
+  "./js/color.js": "./js/color.js?v=20261225-2",
+  "./js/cutaway.js": "./js/cutaway.js?v=20261225-2",
+  "./js/dimensions.js": "./js/dimensions.js?v=20261225-2",
+  "./js/field.js": "./js/field.js?v=20261225-2",
+  "./js/model.js": "./js/model.js?v=20261225-2",
+  "./js/physics.js": "./js/physics.js?v=20261225-2",
+  "./js/post.js": "./js/post.js?v=20261225-2",
+  "./js/resolution.js": "./js/resolution.js?v=20261225-2",
+  "./js/shaders.js": "./js/shaders.js?v=20261225-2",
+  "./js/rod-fields.js": "./js/rod-fields.js?v=20261225-2"
 } }</script>
 </head>
 <body>
@@ -108,13 +110,14 @@
 <div class="bar" id="bar">
   <button id="play" type="button">Fly</button>
   <button id="swap" type="button">Cutaway view</button>
+  <button id="panels" type="button">Hide panels</button>
   <div class="track">
     <div class="info"><span id="where"></span><span id="fps"></span></div>
     <input id="pos" type="range" aria-label="Position along the flight">
   </div>
   <label><span class="word">Playback</span> <select id="speed"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
 </div>
-<script type="module" src="js/main.js?v=20261225-1"></script>
+<script type="module" src="js/main.js?v=20261225-2"></script>
 <script data-goatcounter="https://instrumentalteaching.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
 </html>
