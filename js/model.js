@@ -22,13 +22,6 @@ function lathe(profile, cx = 0, cy = 0, seg = 96) {
   return g;
 }
 
-/** A flat square plate with a round hole, facing the ions. half: half its width. */
-function squarePlate(half, hole) {
-  const shape = new THREE.Shape([[-half, -half], [half, -half], [half, half], [-half, half]].map((p) => new THREE.Vector2(...p)));
-  if (hole) shape.holes.push(new THREE.Path().absarc(0, 0, hole, 0, Math.PI * 2, true));
-  return new THREE.ShapeGeometry(shape, 96);
-}
-
 export function buildModel(mat) {
   const g = new THREE.Group(), add = (geo, m, s = 0) => { const k = new THREE.Mesh(geo, m); k.position.z = -s; g.add(k); return k; };
 
@@ -39,19 +32,19 @@ export function buildModel(mat) {
     for (const s of [0, D.rodL]) add(lathe([[0.001, s], [D.rodR, s]], cx, cy), face);
   }
 
-  // Entrance plate: flat, with one round hole. Its field is worked out as if it had no edges, so it reaches past the edges of the view.
-  add(lathe([[D.holeR, D.plate], [900, D.plate]], 0, 0, 160), mat.turned(1, 0.13, 0, 0, 'nickel'));
-  add(lathe([[D.holeR, D.plate], [D.holeR, D.plateBack]], 0, 0, 96), mat.turned(1, 0.2, 0, 0, 'nickel'));
+  // Entrance plate: a disc that closes the chamber, with a round hole as wide as the inside of the skimmer cone on its front.
+  const front = mat.turned(1, 0.13, 0, 0, 'nickel'), [out, inn] = D.cone();
+  add(lathe([[D.coneR, D.plate], [D.housingR, D.plate]], 0, 0, 160), front);
+  add(lathe([[D.housingR, D.plate], [D.housingR, D.plateBack]], 0, 0, 160), front);
+  add(lathe([[D.holeR, D.plate], [D.holeR, D.plateBack]], 0, 0, 128), mat.turned(2, 0.16, 0, 0, 'nickel'));
   add(lathe([[D.holeR, D.plateBack], [D.housingR, D.plateBack]], 0, 0, 128), mat.turned(0, 0.22, 0, 0, 'nickel'));
+  add(lathe(out, 0, 0, 160), mat.turned(1, 0.24, 0, 0, 'nickel')); add(lathe([inn[0], out[0]], 0, 0, 96), front); add(lathe(inn, 0, 0, 160), mat.turned(2, 0.16, 0, 0, 'nickel'));
 
-  // The square box around the detector: a front plate with a round hole, four thin walls, and the detector plate inside.
-  const plate = mat.turned(0, 0.2, 0, 0, 'nickel'), depth = D.boxEnd - D.exit;
-  add(squarePlate(D.box, D.exitR), plate, D.exit);
+  // The round can around the detector: a front plate with a round hole, a thin wall, and the detector plate inside.
+  const plate = mat.turned(0, 0.2, 0, 0, 'nickel');
+  add(lathe([[D.exitR, D.exit], [D.can, D.exit]], 0, 0, 128), plate);
   add(lathe([[D.exitR, D.exit], [D.exitR, D.exitBack]], 0, 0, 96), plate);
-  for (let k = 0; k < 4; k++) for (const [at, m] of [[D.box, plate], [D.boxIn, mat.dark]]) {
-    const w = new THREE.Mesh(new THREE.PlaneGeometry(depth, 2 * at), m), turn = new THREE.Group();
-    w.rotation.y = Math.PI / 2; w.position.set(at, 0, -(D.exit + depth / 2)); turn.rotation.z = k * Math.PI / 2; turn.add(w); g.add(turn);
-  }
+  add(lathe([[D.can, D.exit], [D.can, D.canEnd]], 0, 0, 128), plate); add(lathe([[D.canIn, D.exitBack], [D.canIn, D.canEnd]], 0, 0, 128), mat.dark);
   add(new THREE.CircleGeometry(D.detectorR, 64), mat.beyond, D.detector);
 
   // Only for the picture: the lit chamber around it all.

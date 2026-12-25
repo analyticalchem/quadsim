@@ -9,7 +9,7 @@ import { makeResolution } from './resolution.js';
 import { makeCutaway, FIRST } from './cutaway.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), pos = $('pos'), play = $('play');
-const START = -26, TRAIL = 12, SLOW = 1.674, V3 = (r, g, b) => new THREE.Vector3(r, g, b);
+const START = -30, TRAIL = 12, SLOW = 1.674, V3 = (r, g, b) => new THREE.Vector3(r, g, b);
 const STEEL = V3(.68, .66, .63);                                // the rods
 const TINT = { rods: null, steel: V3(.66, .65, .63), nickel: V3(.70, .655, .59), plate: V3(.34, .345, .36) };
 
@@ -49,7 +49,7 @@ const cutaway = makeCutaway(shared.uIonC.value, $('names'));
 // difference between them. The start is inside the whole beam in physics.js. gap only draws them apart along
 // the flight, so they can be told apart; each one's sideways position is still the true one for that moment, so the three can be
 // compared with each other and with the energy surface.
-const FROM = { x: .05, y: .036, dx: .073, dy: -.028 };
+const FROM = { x: .006, y: -.027, dx: .06, dy: -.012 };
 const IONS = [{ m: 95, gap: 2.5, show: true }, { m: 100, gap: 0, show: true }, { m: 105, gap: -2, show: true }];
 const NORMAL = { dc: true, tune: 97, rf: RF_SET, eV: 10 }, beamIn = { ...NORMAL };
 /** What the physics needs. With the DC off, the tune is 0%. */
@@ -97,7 +97,7 @@ function setBeam(change) {
   const next = (i) => { beamTimer = setTimeout(() => { $('pct' + i).textContent = Math.round(beam(IONS[i].m, options())) + '%'; if (i < 2) next(i + 1); }, i ? 20 : 220); };
   next(0); dirty = true;
 }
-const EXAMPLES = { sharp: {}, loose: { tune: 92 }, few: { eV: 30 }, many: { eV: 5 }, guide: { dc: false }, high: { dc: false, rf: 175 } };
+const EXAMPLES = { sharp: {}, loose: { tune: 92 }, few: { eV: 30 }, guide: { dc: false }, high: { dc: false, rf: 175 } };
 IONS.forEach((ion, i) => {
   ion.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ vertexShader: ION_VERT, fragmentShader: ION_FRAG, uniforms: { uColor: { value: shared.uIonC.value[i] }, uPower: { value: 1 }, uSize: { value: 0.42 * 6 } }, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, depthWrite: false }));
   ion.mesh.frustumCulled = false; scene.add(ion.mesh);
@@ -116,13 +116,13 @@ function placeIons() {
 // ── Camera: on a fixed line behind the three ions ──
 const look = new THREE.Vector3();
 function placeCamera() {
-  // A little above and left of the axis, so the three sit apart; on the axis while passing through the entrance plate's hole.
+  // A little above and left of the axis, so the three sit apart; on the axis while passing through the cone and the entrance plate's hole.
   // It never follows the ions sideways: all the motion on screen is theirs.
   const c = Math.min(clock.at(state.t), D.exit + 3) - TRAIL, k = THREE.MathUtils.smoothstep(c, D.plateBack + .5, 12);
   camera.position.set(-1.1 * k, 1.9 * k, -c); look.set(-.45 * k, .45 * k, -(c + 30));
-  // Come in from the upper left, and line up with the hole just before it.
-  const off = 1 - THREE.MathUtils.smootherstep(c, START - TRAIL, D.plate - 5), ox = -15 * off, oy = 10 * off;
-  if (off > 0) { camera.position.x += ox; camera.position.y += oy; look.set(ox * .12, oy * .12, -THREE.MathUtils.lerp(c + 30, D.plate, Math.min(1, off * 3))); }
+  // Come in from the upper left, and line up with the cone's hole just before it.
+  const off = 1 - THREE.MathUtils.smootherstep(c, START - TRAIL, D.tip - 3), ox = -24 * off, oy = 15 * off;
+  if (off > 0) { camera.position.x += ox; camera.position.y += oy; look.set(ox * .12, oy * .12, -THREE.MathUtils.lerp(c + 30, D.tip, Math.min(1, off * 3))); }
   camera.lookAt(look);
   shared.uCam.value.set(camera.position.x, camera.position.y, -camera.position.z);
   const camS = -camera.position.z;
@@ -130,7 +130,7 @@ function placeCamera() {
   placeIons();
 }
 // Where the flight is. Screen readers get all of these from the slider; on screen, only the distance between the rods shows.
-const where = (s) => s < D.plate ? 'Toward the entrance plate' : s < 0 ? 'Entering the rods' : s < D.rodL ? `Between the rods: ${Math.round(s)} of ${D.rodL} mm` : s < D.detector ? 'Leaving the rods' : 'At the detector';
+const where = (s) => s < D.tip ? 'Toward the skimmer cone' : s < D.plate ? 'Through the skimmer cone' : s < 0 ? 'Entering the rods' : s < D.rodL ? `Between the rods: ${Math.round(s)} of ${D.rodL} mm` : s < D.detector ? 'Leaving the rods' : 'At the detector';
 
 // ── Size, with the resolution stepping down on slower devices ──
 let scale = +(q.get('scale') || 1), dirty = true; const adapt = makeResolution(scale);
@@ -147,7 +147,7 @@ function fitCutaway() {
 const panels = new ResizeObserver(fitCutaway); for (const id of ['results', 'field', 'beam', 'bar']) panels.observe($(id));
 
 // ── The two views: the flight behind the ions, and the cutaway from outside ──
-const LABEL = { flight: $('view').getAttribute('aria-label'), cutaway: 'A cutaway of the quadrupole from outside: the entrance plate, the four rods and the detector, with the path of each ion drawn. Where each ion ends is in the table.' };
+const LABEL = { flight: $('view').getAttribute('aria-label'), cutaway: 'A cutaway of the quadrupole from outside: the skimmer cone on the entrance plate, the four rods and the detector, with the path of each ion drawn. Where each ion ends is in the table.' };
 let fieldWasOpen = false;
 function setView(outside) {
   if (outside === state.outside) return;
@@ -212,7 +212,8 @@ function tick(now) {
 }
 studioTexture().then((t) => {
   shared.uStudio.value = t; cutaway.light(t);
-  setBeam({ dc: q.get('dc') !== '0', tune: +(q.get('tune') || NORMAL.tune), rf: +(q.get('rf') || RF_SET), eV: +(q.get('ev') || NORMAL.eV) });
+  const from = (name, id, usual) => { if (!+q.get(name)) return usual; $(id).value = q.get(name); return +$(id).value; };        // the slider keeps it to its own range and steps
+  setBeam({ dc: q.get('dc') !== '0', tune: from('tune', 'tune', NORMAL.tune), rf: from('rf', 'rf', RF_SET), eV: from('ev', 'ev', NORMAL.eV) });
   if (q.has('view') ? q.get('view') === 'cutaway' : matchMedia('(prefers-reduced-motion: reduce)').matches) { setView(true); state.t = clock.end; }       // still, with the whole paths
   if (q.has('s')) state.t = clock.when(+q.get('s')); resize(); setClear(q.get('panels') === '0'); $('loading').remove(); requestAnimationFrame(tick);
 }).catch((e) => { $('loading').textContent = 'The 3D view could not start: ' + e.message; });

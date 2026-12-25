@@ -5,9 +5,9 @@ import * as THREE from 'three';
 import { DIM as D } from './dimensions.js';
 import { ION_VERT, ION_FRAG } from './shaders.js';
 
-const PI = Math.PI, PLATE_R = 17;             // the entrance plate's field is worked out as if it had no edges; it is drawn as a disc
+const PI = Math.PI, PLATE_R = D.plateR;
 const TOP_CUT = -2.2;                         // the top rod is cut back past its middle, so the left rod shows
-export const FIRST = -12;                     // where the cutaway's flight starts, mm from the front of the rods
+export const FIRST = -17;                     // where the cutaway's flight starts, mm from the front of the rods
 
 const geometry = (pos, nor, idx) => {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g;
@@ -18,6 +18,13 @@ function wall(cx, cy, r, a0, a1, s0, s1) {
   for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n, c = Math.cos(a), q = Math.sin(a); for (const s of [s0, s1]) { pos.push(cx + r * c, cy + r * q, -s); nor.push(c, q, 0); } }
   for (let i = 0; i < n; i++) { const a = 2 * i; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   return geometry(pos, nor, idx);
+}
+/** A profile [[radius, s], ...] spun around the axis from angle a0 to a1. */
+function spin(profile, a0, a1) {
+  const n = 96, pos = [], idx = [], w = profile.length;
+  for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; for (const [r, s] of profile) pos.push(r * Math.cos(a), r * Math.sin(a), -s); }
+  for (let i = 0; i < n; i++) for (let j = 0; j < w - 1; j++) { const a = i * w + j, b = a + w; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 /** A flat strip along the flight between the points a and b: a cut face or a flat wall. */
 function strip([ax, ay], [bx, by], s0, s1) {
@@ -67,12 +74,20 @@ export function makeCutaway(colors, labels) {
   for (const r of [H, PLATE_R]) add(wall(0, 0, r, PI / 2, 2 * PI, F, B), nickel);
   add(strip([H, 0], [PLATE_R, 0], F, B), cut); add(strip([0, H], [0, PLATE_R], F, B), cut);
 
-  // ── The box around the detector, open at the back, a quarter out. The detector plate inside is whole. ──
-  const O = D.box, I = D.boxIn, E = D.exitR, X = D.exit, Y = D.exitBack, Z = D.boxEnd;
-  const outline = (p, w) => { p.lineTo(0, w); p.lineTo(-w, w); p.lineTo(-w, -w); p.lineTo(w, -w); p.lineTo(w, 0); };
-  for (const [s, w] of [[X, O], [Y, I]]) add(face(s, (p) => { p.moveTo(0, E); outline(p, w); p.lineTo(E, 0); p.absarc(0, 0, E, 0, PI / 2, true); }), nickel);
-  add(face(Z, (p) => { p.moveTo(0, I); outline(p, O); p.lineTo(I, 0); p.lineTo(I, -I); p.lineTo(-I, -I); p.lineTo(-I, I); p.lineTo(0, I); }), nickel);
-  for (const [w, s] of [[O, X], [I, Y]]) for (const [a, b] of [[[0, w], [-w, w]], [[-w, w], [-w, -w]], [[-w, -w], [w, -w]], [[w, -w], [w, 0]]]) add(strip(a, b, s, Z), nickel);
+  // ── Skimmer cone on the plate's front, a quarter out. Its cut faces lie in the planes of the plate's. ──
+  const [out, inn] = D.cone();
+  add(spin(out, PI / 2, 2 * PI), nickel); add(spin(inn, PI / 2, 2 * PI), nickel); add(spin([inn[0], out[0]], PI / 2, 2 * PI), nickel);
+  for (const up of [false, true]) {
+    const pos = [], nor = [], idx = [], n = out.length;
+    out.forEach((o, i) => { for (const [r, s] of [o, inn[i]]) { pos.push(up ? 0 : r, up ? r : 0, -s); nor.push(up ? 1 : 0, up ? 0 : 1, 0); } });
+    for (let i = 0; i < n - 1; i++) { const a = 2 * i; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    add(geometry(pos, nor, idx), cut);
+  }
+
+  // ── The round can around the detector, open at the back, a quarter out. The detector plate inside is whole. ──
+  const O = D.can, I = D.canIn, E = D.exitR, X = D.exit, Y = D.exitBack, Z = D.canEnd;
+  for (const [s, r0, r1] of [[X, E, O], [Y, E, I], [Z, I, O]]) add(face(s, (p) => { p.absarc(0, 0, r1, PI / 2, 2 * PI, false); p.absarc(0, 0, r0, 2 * PI, PI / 2, true); }), nickel);
+  add(wall(0, 0, O, PI / 2, 2 * PI, X, Z), nickel); add(wall(0, 0, I, PI / 2, 2 * PI, Y, Z), nickel);
   add(wall(0, 0, E, PI / 2, 2 * PI, X, Y), nickel);
   for (const at of [(v) => [v, 0], (v) => [0, v]]) { add(strip(at(E), at(O), X, Y), cut); add(strip(at(I), at(O), Y, Z), cut); }
   for (const s of [D.detector, Z]) add(face(s, (p) => p.absarc(0, 0, D.detectorR, 0, 2 * PI, false)), plate);
@@ -122,14 +137,14 @@ export function makeCutaway(colors, labels) {
   }
 
   // ── Camera and names ──
-  const names = [[0, PLATE_R, F, 'Entrance plate', 'above'], [0, O, (X + Z) / 2, 'Detector', 'above'], [A, 0, L * .62, '', ''], [TOP_CUT, A, L * .40, '', '']].map(([x, y, s, text, side]) => {
+  const names = [[0, PLATE_R, F, 'Entrance plate', 'above'], [0, O, (X + Z) / 2, 'Detector', 'above'], [0, -D.coneR * .6, (D.tip + D.plate) / 2, 'Skimmer cone', 'below'], [A, 0, L * .62, '', ''], [TOP_CUT, A, L * .40, '', '']].map(([x, y, s, text, side]) => {
     const el = document.createElement('span'); el.textContent = text; el.className = side; labels.append(el); return { at: new THREE.Vector3(x, y, -s), el };
   });
   /** With the DC off no rod is the positive one, so the names match the ones in the results. */
-  const nameRods = (dc) => { names[2].el.textContent = dc ? 'Positive rod' : 'Right rod'; names[3].el.textContent = dc ? 'Negative rod' : 'Top rod'; };
+  const nameRods = (dc) => { names[3].el.textContent = dc ? 'Positive rod' : 'Right rod'; names[4].el.textContent = dc ? 'Negative rod' : 'Top rod'; };
   const corners = [];
   for (let i = 0; i < 24; i++) { const c = PLATE_R * Math.cos(i * PI / 12), q = PLATE_R * Math.sin(i * PI / 12); if (!(c > .1 && q > .1)) corners.push(new THREE.Vector3(c, q, -F)); }
-  for (const s of [X, Z]) for (const [x, y] of [[0, O], [-O, O], [-O, -O], [O, -O], [O, 0]]) corners.push(new THREE.Vector3(x, y, -s));
+  for (const s of [X, Z]) for (let i = 6; i <= 24; i++) corners.push(new THREE.Vector3(O * Math.cos(i * PI / 12), O * Math.sin(i * PI / 12), -s));
   for (const s of [0, L]) corners.push(new THREE.Vector3(A + R, 0, -s), new THREE.Vector3(TOP_CUT, A + R, -s), new THREE.Vector3(A + R, -R, -s), new THREE.Vector3(R, -A - R, -s));
   corners.push(new THREE.Vector3(0, 0, -FIRST));
   /** The model's outline as seen by the camera, turned by roll, in units of tan(angle). */
@@ -156,7 +171,7 @@ export function makeCutaway(colors, labels) {
     const mm = k / camera.position.distanceTo(new THREE.Vector3(0, 0, -41));                   // pixels per millimeter
     for (const { line, dot } of ions) { line.material.uniforms.uR.value = Math.max(.17, 1.3 / mm); dot.material.uniforms.uSize.value = 6 * Math.max(.75, 5 / mm); }
     names.forEach(({ at, el }, i) => {
-      el.hidden = i > 1 && mm < 4.5;                                                     // on a phone the rods are too thin to write on
+      el.hidden = i > 2 && mm < 4.5;                                                     // on a phone the rods are too thin to write on
       const p = at.clone().project(camera), half = el.offsetWidth / 2 + 4;
       el.style.left = `${Math.min(Math.max((p.x + 1) / 2 * w, half), w - half)}px`; el.style.top = `${(1 - p.y) / 2 * h}px`;
     });

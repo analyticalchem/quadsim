@@ -44,7 +44,7 @@
   .stack input { min-height: 36px; margin: 0; accent-color: #e8672f; } .note { font-size: 14px; color: #c9c7c1; } output { font-variant-numeric: tabular-nums; }
   @media (max-width: 700px) { #beam { top: auto; bottom: 165px; right: auto; left: 14px; max-height: calc(100vh - 307px); max-height: calc(100dvh - 307px); overflow-y: auto; } #results { font-size: 14px; padding: 6px 10px; } th, td { white-space: nowrap; padding-right: 8px; } #results td:nth-child(2) { min-width: 0; } .bar { flex-wrap: wrap; justify-content: space-between; gap: 8px 6px; } .bar button, .bar select { font-size: 14px; padding: 0 7px; } #play { min-width: 54px; } .track { order: -1; flex-basis: 100%; } .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
   #names { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
-  #names span { position: absolute; transform: translate(-50%, -50%); padding: 1px 8px; border-radius: 6px; background: rgba(8,8,8,.74); font-size: 14px; white-space: nowrap; } #names .above { transform: translate(-50%, calc(-100% - 6px)); }
+  #names span { position: absolute; transform: translate(-50%, -50%); padding: 1px 8px; border-radius: 6px; background: rgba(8,8,8,.74); font-size: 14px; white-space: nowrap; } #names .below { transform: translate(-50%, 6px); } #names .above { transform: translate(-50%, calc(-100% - 6px)); }
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   #results input { width: 22px; height: 22px; margin: 0; accent-color: #e8672f; } #results label { min-height: 36px; gap: 9px; } #results th i { margin-right: 0; flex: none; } #results tr:has(input:not(:checked)) i { opacity: .3; }
   @media (max-width: 700px) { #left { right: 14px; } #results label { gap: 6px; } #results thead th:last-child { white-space: normal; } #results td:nth-child(2) { white-space: normal; } }
@@ -54,21 +54,21 @@
 <!-- ?v= tags: change all of them to a new value with every release so browsers fetch the new files. -->
 <script type="importmap">{ "imports": {
   "three": "./vendor/three/three.module.min.js",
-  "./js/color.js": "./js/color.js?v=20261225-4",
-  "./js/cutaway.js": "./js/cutaway.js?v=20261225-4",
-  "./js/dimensions.js": "./js/dimensions.js?v=20261225-4",
-  "./js/field.js": "./js/field.js?v=20261225-4",
-  "./js/model.js": "./js/model.js?v=20261225-4",
-  "./js/physics.js": "./js/physics.js?v=20261225-4",
-  "./js/post.js": "./js/post.js?v=20261225-4",
-  "./js/resolution.js": "./js/resolution.js?v=20261225-4",
-  "./js/shaders.js": "./js/shaders.js?v=20261225-4",
-  "./js/rod-fields.js": "./js/rod-fields.js?v=20261225-4"
+  "./js/color.js": "./js/color.js?v=20261225-9",
+  "./js/cutaway.js": "./js/cutaway.js?v=20261225-9",
+  "./js/dimensions.js": "./js/dimensions.js?v=20261225-9",
+  "./js/field.js": "./js/field.js?v=20261225-9",
+  "./js/model.js": "./js/model.js?v=20261225-9",
+  "./js/physics.js": "./js/physics.js?v=20261225-9",
+  "./js/post.js": "./js/post.js?v=20261225-9",
+  "./js/resolution.js": "./js/resolution.js?v=20261225-9",
+  "./js/shaders.js": "./js/shaders.js?v=20261225-9",
+  "./js/rod-fields.js": "./js/rod-fields.js?v=20261225-9"
 } }</script>
 </head>
 <body>
 <h1 class="vh">Quadrupole Fly-Through: Look Test</h1>
-<canvas id="view" role="img" aria-label="A flight through the hole in the entrance plate, between the four quadrupole rods, to the detector"></canvas>
+<canvas id="view" role="img" aria-label="A flight through the skimmer cone on the entrance plate, between the four quadrupole rods, to the detector"></canvas>
 <div id="names" aria-hidden="true" hidden></div>
 <p id="loading">Loading…</p>
 <div id="left">
@@ -97,7 +97,6 @@
       <option value="sharp">97% tune: only m/z 100</option>
       <option value="loose">92% tune: m/z 105 gets through</option>
       <option value="few">Fast ions: m/z 105 gets through</option>
-      <option value="many">Slow ions: only m/z 100</option>
       <option value="guide">Ion guide: all three get through</option>
       <option value="high">Ion guide, high RF: m/z 95 is lost</option>
     </select></label>
@@ -107,7 +106,7 @@
   <div class="stack"><label for="tune">Percent tune</label><output id="tuneOut" for="tune"></output><input id="tune" type="range" min="80" max="99.5" step="0.5"></div>
   <div class="stack"><label for="rf">RF amplitude</label><output id="rfOut" for="rf"></output><input id="rf" type="range" min="135" max="195" step="0.5" aria-describedby="limits">
     <div id="limits" hidden><div id="lines" aria-hidden="true"></div><p class="note">Each m/z goes unstable above its line.<span class="vh" id="limitText"></span></p></div></div>
-  <div class="stack"><label for="ev">Ion energy</label><output id="evOut" for="ev"></output><input id="ev" type="range" min="5" max="50" step="5"></div>
+  <div class="stack"><label for="ev">Ion energy</label><output id="evOut" for="ev"></output><input id="ev" type="range" min="10" max="50" step="5"></div>
 </details>
 <div class="bar" id="bar">
   <button id="play" type="button">Fly</button>
@@ -119,7 +118,7 @@
   </div>
   <label><span class="word">Playback</span> <select id="speed"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
 </div>
-<script type="module" src="js/main.js?v=20261225-4"></script>
+<script type="module" src="js/main.js?v=20261225-9"></script>
 <script data-goatcounter="https://instrumentalteaching.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
 </html>

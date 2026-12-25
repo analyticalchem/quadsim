@@ -1,11 +1,11 @@
 // Ion flights through the quadrupole, using fields solved for its real shape (rod-fields.js).
 // Lengths in mm and times in microseconds. x points to the right-hand rod, y to the top rod, and s is the distance past the front of the rods.
 //
-// An ion starts at 2 eV in front of the entrance plate. The voltage on the axis pulls it in and speeds it up, while the
-// quadrupole field builds up over about 8 mm. Past the rods, the exit plate and the detector pull it on.
-// Left out: gas, space charge, and the small push along the flight that the RF gives an off-axis ion at the ends of the rods.
+// An ion starts at 2 eV in front of the skimmer cone. The voltage on the axis pulls it in and speeds it up, while the
+// quadrupole field builds up over about 10 mm. Past the rods, the exit plate and the detector pull it on.
+// Left out: gas and space charge.
 import { DIM } from './dimensions.js';
-import { STEP, ENTRANCE, EXIT, RODS } from './rod-fields.js';
+import { STEP, ENTRANCE, EXIT, RODS, MIDDLE } from './rod-fields.js';
 const ACC = 1.602176634e-19 / 1.66053907e-27 * 1e-6;            // mm/us^2 for 1 V/mm and m/z 1
 export const RF_HZ = 1.1e6, TUNED = 100;                         // the RF voltage is set for this m/z
 export const START_EV = 2, EXIT_V = -100, DETECTOR_V = -1500;
@@ -14,14 +14,14 @@ const OM = 2 * Math.PI * RF_HZ * 1e-6, UV = 0.1678399;           // U/V at the t
 /** The RF amplitude (volts, zero to peak, on each rod) that passes m/z 100. */
 export const RF_SET = (DIM.r0 / 10) ** 2 * RF_HZ ** 2 * 7.222e-12 * TUNED;
 /** With no DC, the RF amplitude above which m/z m goes unstable (q = 0.908). Round rods make the field a little stronger than ideal. */
-export const rfLimit = (m) => 0.908 * m * (DIM.r0 * OM) ** 2 / (4 * ACC * RODS[2]);
+export const rfLimit = (m) => 0.908 * m * (DIM.r0 * OM) ** 2 / (4 * ACC * MIDDLE[0]);
 /**
  * DC voltage U and RF amplitude V on the rods. Percent tune: the DC-to-RF ratio as a percentage of its value at the tip.
  * At 0% there is no DC, and the quadrupole is an ion guide: it passes every mass with q below 0.908.
  */
 export const volts = (tune, rf = RF_SET) => ({ V: rf, U: tune / 100 * UV * rf });
 /** RF phase when the ions start. */
-export const PHASE = 1.53;
+export const PHASE = 2.46;
 /** Voltage on the left and right rods, t us after the ions start, measured from the axis voltage. The top and bottom rods have the opposite. */
 export const rodVolts = (tune, t, rf, phase = PHASE) => { const { U, V } = volts(tune, rf); return U + V * Math.sin(OM * t + phase); };
 /** Voltage of the axis between the rods, for an ion energy of eV there. */
@@ -29,30 +29,22 @@ export const axisVolts = (eV) => START_EV - eV;
 /** Potential energy in eV of a +1 ion at (x, y) between the rods, at time t. The same for every mass. */
 export function energy(x, y, tune, t, rf) {
   const r = Math.hypot(x, y) / DIM.r0, a = Math.atan2(y, x); let sum = 0;
-  for (const n in RODS) sum += RODS[n] * r ** n * Math.cos(n * a);
+  RODS.forEach(([h, e], i) => { sum += MIDDLE[i] * r ** (h + e) * Math.cos(h * a); });
   return rodVolts(tune, t, rf) * sum;
 }
 /** Speed in mm/us of an ion of mass m (singly charged) and energy eV. */
 export const speed = (m, eV) => Math.sqrt(2 * eV * ACC / m);
 
-// ── Tables along the axis, one row every STEP mm from the ions' start to the detector ──
-const N = Math.round((DIM.boxEnd - DIM.birth) / STEP) + 1, inRow = ENTRANCE.common.length, outRow = Math.round((EXIT.from - DIM.birth) / STEP);
-const STRENGTH = Float64Array.from({ length: N }, (_, i) => i < inRow ? ENTRANCE.strength[i] : i >= outRow ? EXIT.strength[i - outRow] : RODS[2]).map((v) => v / RODS[2]);
-const slopes = (f, from, len) => {                               // first and second derivatives; zero outside the end's own array
-  const d1 = new Float64Array(N), d2 = new Float64Array(N);
-  for (let i = 1; i < len - 1; i++) { d1[from + i] = (f[i + 1] - f[i - 1]) / (2 * STEP); d2[from + i] = (f[i + 1] - 2 * f[i] + f[i - 1]) / STEP ** 2; }
-  d1[from + len - 1] = from ? (f[len - 1] - f[len - 2]) / STEP : 0; d1[from] = from ? 0 : (f[1] - f[0]) / STEP; return [d1, d2];
-};
-const PULL = [slopes(ENTRANCE.common, 0, inRow), slopes(EXIT.common, outRow, EXIT.common.length), slopes(EXIT.plate, outRow, EXIT.plate.length), slopes(EXIT.detector, outRow, EXIT.detector.length)];
-const axisField = new Map();
-/** Slope and curvature of the voltage along the axis, for one axis voltage. */
-function alongAxis(axis) {
-  if (!axisField.has(axis)) {
-    const w = [axis, axis, EXIT_V, DETECTOR_V], d1 = new Float64Array(N), d2 = new Float64Array(N);
-    PULL.forEach(([a, b], k) => { for (let i = 0; i < N; i++) { d1[i] += w[k] * a[i]; d2[i] += w[k] * b[i]; } });
-    axisField.set(axis, { d1, d2 });
-  }
-  return axisField.get(axis);
+// ── The fields at the two ends: how much of each shape there is at every slice, and how fast that changes along the flight ──
+const slope = (f) => f.map((_, i) => (f[Math.min(i + 1, f.length - 1)] - f[Math.max(i - 1, 0)]) / ((Math.min(i + 1, f.length - 1) - Math.max(i - 1, 0)) * STEP));
+const both = (rows) => rows.flatMap((f) => [Float64Array.from(f), Float64Array.from(slope(f))]);       // each shape's amounts, then its slopes
+const FRONT_RODS = both(ENTRANCE.rods), BACK_RODS = both(EXIT.rods), LAST_IN = ENTRANCE.rods[0].length - 1, LAST_OUT = EXIT.rods[0].length - 1;
+const steady = new Map();
+/** The fields that don't change in time, for one axis voltage: at the front and at the back. */
+function steadyFields(axis) {
+  if (!steady.has(axis)) steady.set(axis, [both(ENTRANCE.axis.map((f) => f.map((v) => v * axis))),
+    both(EXIT.axis.map((f, k) => f.map((v, i) => v * axis + EXIT.plate[k][i] * EXIT_V + EXIT.detector[k][i] * DETECTOR_V)))]);
+  return steady.get(axis);
 }
 
 /**
@@ -60,15 +52,26 @@ function alongAxis(axis) {
  * Calls each(t, x, y, s) after every step if given. Returns where and how it ended.
  */
 function flight(m, start, { tune = 97, rf = RF_SET, eV = 10 }, steps, each) {
-  const { U, V } = volts(tune, rf), { d1, d2 } = alongAxis(axisVolts(eV)), k = ACC / m, h = 2 * Math.PI / OM / steps, r0 = DIM.r0, A2 = 2 * RODS[2], A6 = 6 * RODS[6], A10 = 10 * RODS[10];
+  const { U, V } = volts(tune, rf), [frontEven, backEven] = steadyFields(axisVolts(eV)), k = ACC / m, h = 2 * Math.PI / OM / steps, r0 = DIM.r0, [M0, M1, M2, M3, M4] = MIDDLE;
   let { x, y, vx, vy, vs, t = 0, phase = PHASE } = start, s = DIM.birth, ax, ay, as;
   const force = (t, x, y, s) => {
-    const i = Math.min(Math.max((s - DIM.birth) / STEP, 0), N - 1.001), a = i | 0, g = i - a, mix = (f) => f[a] + (f[a + 1] - f[a]) * g;
-    // The slope of the rods' field: the sum of n A[n] (r / r0)^(n - 1), worked out with complex powers of (x + iy) / r0
-    const p = x / r0, q = y / r0, p2 = p * p - q * q, q2 = 2 * p * q, p4 = p2 * p2 - q2 * q2, q4 = 2 * p2 * q2, p5 = p4 * p - q4 * q, q5 = p4 * q + q4 * p;
-    const p8 = p4 * p4 - q4 * q4, q8 = 2 * p4 * q4, p9 = p8 * p - q8 * q, q9 = p8 * q + q8 * p;
-    const f = -k * mix(STRENGTH) * (U + V * Math.sin(OM * t + phase)) / r0, l = k * mix(d2) / 2;
-    ax = f * (A2 * p + A6 * p5 + A10 * p9) + l * x; ay = -f * (A2 * q + A6 * q5 + A10 * q9) + l * y; as = -k * mix(d1);
+    // Powers of (x + iy) / r0, as p and q, and the square of the distance from the axis, d
+    const p = x / r0, q = y / r0, d = p * p + q * q, p2 = p * p - q * q, q2 = 2 * p * q, p4 = p2 * p2 - q2 * q2, q4 = 2 * p2 * q2, p5 = p4 * p - q4 * q, q5 = p4 * q + q4 * p;
+    const p8 = p4 * p4 - q4 * q4, q8 = 2 * p4 * q4, p9 = p8 * p - q8 * q, q9 = p8 * q + q8 * p, rod = U + V * Math.sin(OM * t + phase), c = -k / r0;
+    const front = (s - ENTRANCE.from) / STEP, back = (s - EXIT.from) / STEP;
+    if (front >= LAST_IN && back <= 0) {                         // between the rods, away from their ends
+      const g = 2 * (M0 + M1 * d + M2 * d * d), e = 2 * (M1 + 2 * M2 * d) * p2, w = c * rod;
+      ax = w * (g * p + e * p + 6 * M3 * p5 + 10 * M4 * p9); ay = w * (e * q - g * q - 6 * M3 * q5 - 10 * M4 * q9); as = 0; return;
+    }
+    const near = front < LAST_IN, R = near ? FRONT_RODS : BACK_RODS, E = near ? frontEven : backEven, last = near ? LAST_IN : LAST_OUT;
+    const at = Math.min(Math.max(near ? front : back, 0), last - .001), i = at | 0, u = at - i, get = (f) => f[i] + (f[i + 1] - f[i]) * u;
+    const a0 = get(R[0]), a1 = get(R[2]), a2 = get(R[4]), a3 = get(R[6]), a4 = get(R[8]), g = 2 * (a0 + a1 * d + a2 * d * d), e = 2 * (a1 + 2 * a2 * d) * p2;
+    const e1 = get(E[2]), e2 = get(E[4]), e3 = get(E[6]), e4 = get(E[8]), e5 = get(E[10]), e6 = get(E[12]), o = 2 * (e1 + 2 * e2 * d + 3 * e3 * d * d + e5 * p4), f = 4 * (e4 + e5 * d);
+    const p3 = p2 * p - q2 * q, q3 = p2 * q + q2 * p, p7 = p4 * p3 - q4 * q3, q7 = p4 * q3 + q4 * p3, p6 = p3 * p3 - q3 * q3, p10 = p5 * p5 - q5 * q5;
+    ax = c * (rod * (g * p + e * p + 6 * a3 * p5 + 10 * a4 * p9) + o * p + f * p3 + 8 * e6 * p7);
+    ay = c * (rod * (e * q - g * q - 6 * a3 * q5 - 10 * a4 * q9) + o * q - f * q3 - 8 * e6 * q7);
+    as = -k * (rod * ((get(R[1]) + get(R[3]) * d + get(R[5]) * d * d) * p2 + get(R[7]) * p6 + get(R[9]) * p10)
+      + get(E[1]) + get(E[3]) * d + get(E[5]) * d * d + get(E[7]) * d * d * d + (get(E[9]) + get(E[11]) * d) * p4 + get(E[13]) * p8);
   };
   const end = (fate) => ({ fate, t, x, y, s });
   for (let n = 0; n < 60 * steps * 4; n++) {
@@ -99,7 +102,7 @@ export function launch(m, { x, y, dx = 0, dy = 0, eV = START_EV, t = 0, phase = 
  * Path of one ion. Returns its fate, when (tEnd) and where (end, mm past the front of the rods) it ended, and at(t): [x, y, s] at any time.
  * Before the start it flies straight; after the end it stays where it hit.
  */
-export function fly(m, from, options = {}, steps = 60) {
+export function fly(m, from, options = {}, steps = 120) {
   const o = launch(m, from), T = [o.t ?? 0], X = [o.x], Y = [o.y], S = [DIM.birth];
   const { fate, t, s } = flight(m, o, options, steps, (t, x, y, s) => { T.push(t); X.push(x); Y.push(y); S.push(s); });
   S[S.length - 1] = s;                                           // the last step runs past the detector's face; the ion stops on it
@@ -114,7 +117,7 @@ export function fly(m, from, options = {}, steps = 60) {
 
 /** Percentage of a whole beam that reaches the detector. The beam: 0.05 mm around the axis, 1.8 to 2.2 eV, a 5 degree cone, every RF phase. */
 let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, CONE = Math.cos(5 * Math.PI / 180), CROWD = 400;
-const crowd = Array.from({ length: CROWD }, (_, i) => {
+export const crowd = Array.from({ length: CROWD }, (_, i) => {
   const c = 1 - rnd() * (1 - CONE), d = Math.sqrt(1 - c * c), a = 2 * Math.PI * rnd();
   return { x: rnd() * .1 - .05, y: rnd() * .1 - .05, eV: 1.8 + .4 * rnd(), dx: d * Math.cos(a), dy: d * Math.sin(a), phase: 2 * Math.PI * (i + rnd()) / CROWD };
 });
@@ -122,7 +125,7 @@ export function beam(m, options = {}) { let ok = 0; for (const c of crowd) if (f
 
 /** Theory, for checking the flights: is this mass stable in both directions between ideal rods of the same strength? (One-cycle transfer matrix, |trace| < 2.) */
 export function stable(m, tune, rf) {
-  const { U, V } = volts(tune, rf), k = 2 * ACC * RODS[2] / (m * DIM.r0 ** 2), n = 400, h = 2 * Math.PI / OM / n, f = (t) => k * (U + V * Math.sin(OM * t));
+  const { U, V } = volts(tune, rf), k = 2 * ACC * MIDDLE[0] / (m * DIM.r0 ** 2), n = 400, h = 2 * Math.PI / OM / n, f = (t) => k * (U + V * Math.sin(OM * t));
   return [1, -1].every((g) => {
     let tr = 0;
     [[1, 0], [0, OM]].forEach(([u, w], j) => {

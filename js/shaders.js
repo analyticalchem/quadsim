@@ -1,5 +1,5 @@
 // The look. Every surface shares trace(), which follows a reflected ray through the exact geometry
-// (four rods, the entrance plate, the front of the detector's box and the chamber) for up to three bounces.
+// (four rods, the entrance plate, the front of the detector's can and the chamber) for up to three bounces.
 import { DIM as D } from './dimensions.js';
 const f = (n) => { const s = String(n); return /[.e]/.test(s) ? s : s + '.0'; };
 
@@ -19,7 +19,7 @@ precision highp float;
 #define PI 3.14159265
 #define INF 1e9
 const float RR = ${f(D.rodR)}, RD = ${f(D.rodD)}, RL = ${f(D.rodL)}, RH = ${f(D.housingR)};
-const float FR = ${f(D.plate)}, BK = ${f(D.plateBack)}, CB = ${f(D.holeR)}, EX = ${f(D.exit)}, ER = ${f(D.exitR)}, EB = ${f(D.box)}, EW = ${f(D.chamberEnd)};
+const float FR = ${f(D.plate)}, BK = ${f(D.plateBack)}, CB = ${f(D.holeR)}, EX = ${f(D.exit)}, ER = ${f(D.exitR)}, EB = ${f(D.can)}, TIP = ${f(D.tip)}, EW = ${f(D.chamberEnd)};
 uniform vec3 uCam, uF0, uKey, uFill, uLow, uWarm, uCool;
 uniform float uRough;
 uniform sampler2D uStudio, uMarks;
@@ -91,7 +91,7 @@ vec3 trace(vec3 o, vec3 d, float blur) {
     x = rod(o,d,vec2(0.,-RD)); if (x<t) { t=x; hit=1; rc=vec2(0.,-RD); }
     if (d.z < -1e-5) { x = (BK-o.z)/d.z; if (x>1e-3 && x<t) { t=x; hit=3; } }
     if (d.z >  1e-5) {
-      x = (EX-o.z)/d.z; vec2 e = abs(o.xy+d.xy*x); if (x>1e-3 && x<t && max(e.x,e.y)<EB) { t=x; hit=4; }
+      x = (EX-o.z)/d.z; if (x>1e-3 && x<t && length(o.xy+d.xy*x)<EB) { t=x; hit=4; }
       x = (EW-o.z)/d.z; if (x>1e-3 && x<t) { t=x; hit=5; }
     }
     L += T*ionGlow(o,d,t,blur);
@@ -119,6 +119,13 @@ vec3 studio(vec3 d, float rough) {
   return c + uWarm*(pow(max(-d.z,0.), mix(60., 8., rough))*.42);
 }
 
+// Inside the skimmer cone: the rods through the plate's hole, the source's glow through the tip, and a dim wall everywhere else.
+vec3 cave(vec3 o, vec3 d, float blur) {
+  if (d.z > 1e-4) { vec3 p = o + d*((FR-o.z)/d.z); if (length(p.xy) < CB) return trace(p + d*(BK-FR+.01)/d.z, d, blur); }
+  float open = d.z < -1e-4 ? smoothstep(1.6, .3, length((o + d*((TIP-o.z)/d.z)).xy)) : 0.;
+  return uWarm*(.03 + 1.2*open) + (uKey+uFill)*.022*(1.+.8*d.y);
+}
+
 // Metal with fine grooves: highlights smear along T (across the grooves) and stay sharp the other way.
 vec3 metal(vec3 P, vec3 N, vec3 V, vec3 T, float g, float around, vec3 F0, float rough, int zone) {
   float w = fwidth(g)*1.4, scr = 0.;
@@ -134,7 +141,7 @@ vec3 metal(vec3 P, vec3 N, vec3 V, vec3 T, float g, float around, vec3 F0, float
     float c = max(dot(n,V),0.);
     vec3 F = F0 + (1.-F0)*pow(1.-c,5.);
     vec3 o = P + N*2e-3;
-    L += F*(zone == 0 ? trace(o,r,blur) : studio(r,rough));
+    L += F*(zone == 0 ? trace(o,r,blur) : zone == 1 ? studio(r,rough) : cave(o,r,blur));
   }
   return L/float(SAMPLES);
 }
@@ -153,7 +160,7 @@ void main() {
   vec3 c = metal(vP, N, V, vec3(0.,0.,1.), vP.z, a, F0, uRough*(.5+1.2*m) + edge*.1, 0);
   gl_FragColor = vec4(c, 1.);
 }`,
-  // Turned plates and rod end faces. uC is the center its grooves circle. uZone: 0 sees the chamber, 1 the space in front of the plate.
+  // Turned plates and rod end faces. uC is the center its grooves circle. uZone: 0 sees the chamber, 1 the space in front of the plate, 2 the inside of the cone.
   turned: COMMON + /* glsl */`
 uniform vec2 uC; uniform float uR, uZone; uniform vec3 uTint;
 void main() {
@@ -163,8 +170,9 @@ void main() {
   vec3 B = r > 1e-4 ? vec3(-q.y,q.x,0.)/r : vec3(1.,0.,0.), T = normalize(cross(B,N));
   float m = marks(vP.xy/27. + vP.z/57.);
   float g = abs(N.z) > .9 ? r : vP.z*1.15;
-  int zone = uZone < .5 ? 0 : 1;
+  int zone = int(uZone + .5);
   vec3 c = metal(vP, N, V, T, g, (q.x*1.7+q.y*1.1)/max(r,1e-3)*.7, uTint*(1.-.12*m), uR*(.6+.9*m), zone);
+  if (zone == 1) c *= abs(N.z) < .97 && vP.z < FR ? mix(1.15, .6, smoothstep(TIP, FR, vP.z)) : mix(.45, 1., smoothstep(${f(D.coneR)}, ${f(D.coneR + 4)}, r));     // shade where the cone meets the plate
   gl_FragColor = vec4(c, 1.);
 }`,
   housing: COMMON + /* glsl */`
