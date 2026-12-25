@@ -46,22 +46,24 @@
   #names { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
   #names span { position: absolute; transform: translate(-50%, -50%); padding: 1px 8px; border-radius: 6px; background: rgba(8,8,8,.74); font-size: 14px; white-space: nowrap; } #names .above { transform: translate(-50%, calc(-100% - 6px)); }
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #results input { width: 22px; height: 22px; margin: 0; accent-color: #e8672f; } #results label { min-height: 36px; gap: 9px; } #results th i { margin-right: 0; flex: none; } #results :is(tr, tbody):has(input:not(:checked)) i { opacity: .3; }
+  @media (max-width: 700px) { #left { right: 14px; } #results label { gap: 6px; } #results thead th:last-child { white-space: normal; } #results td:nth-child(2) { white-space: normal; } }
   /* Clear view: only the controls along the bottom stay */
   .clear :is(#left, #beam, #names, .info) { display: none; }
 </style>
 <!-- ?v= tags: change all of them to a new value with every release so browsers fetch the new files. -->
 <script type="importmap">{ "imports": {
   "three": "./vendor/three/three.module.min.js",
-  "./js/color.js": "./js/color.js?v=20261225-2",
-  "./js/cutaway.js": "./js/cutaway.js?v=20261225-2",
-  "./js/dimensions.js": "./js/dimensions.js?v=20261225-2",
-  "./js/field.js": "./js/field.js?v=20261225-2",
-  "./js/model.js": "./js/model.js?v=20261225-2",
-  "./js/physics.js": "./js/physics.js?v=20261225-2",
-  "./js/post.js": "./js/post.js?v=20261225-2",
-  "./js/resolution.js": "./js/resolution.js?v=20261225-2",
-  "./js/shaders.js": "./js/shaders.js?v=20261225-2",
-  "./js/rod-fields.js": "./js/rod-fields.js?v=20261225-2"
+  "./js/color.js": "./js/color.js?v=20261225-3",
+  "./js/cutaway.js": "./js/cutaway.js?v=20261225-3",
+  "./js/dimensions.js": "./js/dimensions.js?v=20261225-3",
+  "./js/field.js": "./js/field.js?v=20261225-3",
+  "./js/model.js": "./js/model.js?v=20261225-3",
+  "./js/physics.js": "./js/physics.js?v=20261225-3",
+  "./js/post.js": "./js/post.js?v=20261225-3",
+  "./js/resolution.js": "./js/resolution.js?v=20261225-3",
+  "./js/shaders.js": "./js/shaders.js?v=20261225-3",
+  "./js/rod-fields.js": "./js/rod-fields.js?v=20261225-3"
 } }</script>
 </head>
 <body>
@@ -72,11 +74,11 @@
 <div id="left">
 <section id="results" aria-label="What happens to each ion">
   <table>
-    <thead><tr><th scope="col">Ion</th><th scope="col">This ion</th><th scope="col">Whole beam</th></tr></thead>
+    <thead><tr><th scope="col">Show</th><th scope="col">This ion</th><th scope="col">Whole beam</th></tr></thead>
     <tbody>
-      <tr><th scope="row"><i style="--c:#6fb0ff"></i>m/z 95</th><td id="fate0"></td><td id="pct0"></td></tr>
-      <tr><th scope="row"><i style="--c:#7df08c"></i>m/z 100</th><td id="fate1"></td><td id="pct1"></td></tr>
-      <tr><th scope="row"><i style="--c:#ff8a4a"></i>m/z 105</th><td id="fate2"></td><td id="pct2"></td></tr>
+      <tr><th scope="row"><label><input type="checkbox" id="show0" class="show" checked><i style="--c:#6fb0ff"></i><span><span class="vh">Show </span>m/z 95</span></label></th><td id="fate0"></td><td id="pct0"></td></tr>
+      <tr><th scope="row"><label><input type="checkbox" id="show1" class="show" checked><i style="--c:#7df08c"></i><span><span class="vh">Show </span>m/z 100</span></label></th><td id="fate1"></td><td id="pct1"></td></tr>
+      <tr><th scope="row"><label><input type="checkbox" id="show2" class="show" checked><i style="--c:#ff8a4a"></i><span><span class="vh">Show </span>m/z 105</span></label></th><td id="fate2"></td><td id="pct2"></td></tr>
     </tbody>
   </table>
 </section>
@@ -117,7 +119,7 @@
   </div>
   <label><span class="word">Playback</span> <select id="speed"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
 </div>
-<script type="module" src="js/main.js?v=20261225-2"></script>
+<script type="module" src="js/main.js?v=20261225-3"></script>
 <script data-goatcounter="https://instrumentalteaching.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
 </html>

@@ -109,6 +109,8 @@ export function makeCutaway(colors, labels) {
       P.needsUpdate = M.needsUpdate = T.needsUpdate = true;
     });
   }
+  /** Which ions to draw: one true or false per ion. */
+  const setShown = (shown) => ions.forEach(({ line, dot }, n) => { line.visible = dot.visible = shown[n]; });
   const toward = new THREE.Vector3();
   /** Put the ions where they are at time t. Each one stays where it lands. */
   function place(paths, t) {
@@ -159,5 +161,5 @@ export function makeCutaway(colors, labels) {
       el.style.left = `${Math.min(Math.max((p.x + 1) / 2 * w, half), w - half)}px`; el.style.top = `${(1 - p.y) / 2 * h}px`;
     });
   }
-  return { scene, camera, setPaths, place, fit, nameRods, light(studio) { studio.mapping = THREE.EquirectangularReflectionMapping; scene.environment = studio; } };
+  return { scene, camera, setPaths, setShown, place, fit, nameRods, light(studio) { studio.mapping = THREE.EquirectangularReflectionMapping; scene.environment = studio; } };
 }

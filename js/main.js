@@ -50,7 +50,7 @@ const cutaway = makeCutaway(shared.uIonC.value, $('names'));
 // the flight, so they can be told apart; each one's sideways position is still the true one for that moment, so the three can be
 // compared with each other and with the energy surface.
 const FROM = { x: .05, y: .036, dx: .073, dy: -.028 };
-const IONS = [{ m: 95, gap: 2.5 }, { m: 100, gap: 0 }, { m: 105, gap: -2 }];
+const IONS = [{ m: 95, gap: 2.5, show: true }, { m: 100, gap: 0, show: true }, { m: 105, gap: -2, show: true }];
 const NORMAL = { dc: true, tune: 97, rf: RF_SET, eV: 10 }, beamIn = { ...NORMAL };
 /** What the physics needs. With the DC off, the tune is 0%. */
 const options = () => ({ tune: beamIn.dc ? beamIn.tune : 0, rf: beamIn.rf, eV: beamIn.eV });
@@ -58,7 +58,7 @@ function fateText({ fate, end, tEnd, at }) {
   if (fate === 'through') return 'reaches the detector';
   if (fate === 'plate' || fate === 'front') return `hits the ${fate === 'plate' ? 'exit' : 'entrance'} plate`;
   const [x, y] = at(tEnd), side = fate === 'positive' ? (x < 0 ? 'left' : 'right') : (y < 0 ? 'bottom' : 'top');
-  return `hits ${beamIn.dc ? 'a ' + fate : 'the ' + side} rod at ${Math.round(end)} mm`;           // without DC, no rod is the positive one
+  return `hits ${beamIn.dc ? 'a ' + fate : 'the ' + side} rod at ${Math.round(end)}\u00a0mm`;           // without DC, no rod is the positive one
 }
 // ── Time ──
 // The flight runs on time (us since the ions started), because the ions speed up on the way in. The camera follows an ion of m/z 100 on the axis.
@@ -106,6 +106,7 @@ function placeIons() {
   IONS.forEach((ion, i) => {
     let p = 1; const after = (state.t - ion.path.tEnd) * 4.4;                     // flare and fade where it hit
     if (after > 0) { p = Math.max(0, 1 - after / 9); p = p * p * (1 + 2.2 * Math.exp(-after * 1.6)); }
+    if (!ion.show) p = 0;
     let [x, y, at] = ion.path.at(state.t); at += ion.gap * Math.min(1, Math.max(0, (D.detector - at) / 6));
     ion.mesh.position.set(x, y, -at); ion.mesh.visible = p > 0.002; ion.mesh.material.uniforms.uPower.value = p;
     shared.uIon.value[i].set(x, y, at, p * THREE.MathUtils.smoothstep(at, D.plateBack - .5, D.plateBack + 3));
@@ -173,13 +174,14 @@ $('speed').onchange = (e) => { state.speed = +e.target.value; };
 $('tune').oninput = (e) => setBeam({ tune: +e.target.value });
 $('rf').oninput = (e) => { const v = +e.target.value; setBeam({ rf: Math.abs(v - RF_SET) < .25 ? RF_SET : v }); };       // the slider's steps miss the exact starting voltage
 document.querySelectorAll('[name=mode]').forEach((r) => { r.onchange = () => setBeam({ dc: r.value === 'filter' }); });
+document.querySelectorAll('.show').forEach((box, i) => { box.checked = true; box.onchange = () => { IONS[i].show = box.checked; cutaway.setShown(IONS.map((ion) => ion.show)); dirty = true; }; });      // each m/z can be turned off
 $('ev').oninput = (e) => setBeam({ eV: +e.target.value });
 $('example').onchange = (e) => {
   if (!e.target.value) return;
   setBeam({ ...NORMAL, ...EXAMPLES[e.target.value] }); state.t = clock.start; setPlaying(true);
 };
 document.querySelectorAll('#beam input').forEach((c) => c.addEventListener('input', () => { $('example').value = ''; }));
-addEventListener('keydown', (e) => { if (e.code === 'Space' && !/BUTTON|SELECT/.test(e.target.tagName)) { e.preventDefault(); setPlaying(!state.playing); } });
+addEventListener('keydown', (e) => { if (e.code === 'Space' && !e.target.closest?.('button, select, summary, input:not([type=range])')) { e.preventDefault(); setPlaying(!state.playing); } });
 
 // ── Energy surface: every ion at the same moment ──
 const drawField = makeField($('surface')), highest = volts(+$('tune').max, +$('rf').max), drawScale = makeScale($('scale'), highest.U + highest.V);
@@ -187,7 +189,7 @@ function updateField() {
   if (clear || !$('field').open) return;
   const { t } = state;
   drawScale(options(), t);
-  drawField(options(), t, IONS.map(({ path }) => { const [x, y, s] = path.at(t); return s < 0 || (path.fate === 'through' && s > D.rodL) ? null : { x, y, hit: t >= path.tEnd }; }));
+  drawField(options(), t, IONS.map(({ path, show }) => { if (!show) return null; const [x, y, s] = path.at(t); return s < 0 || (path.fate === 'through' && s > D.rodL) ? null : { x, y, hit: t >= path.tEnd }; }));
 }
 $('field').ontoggle = () => { dirty = true; };
 if (matchMedia('(max-width: 700px)').matches) for (const id of ['beam', 'field']) { $(id).open = false; $(id).name = 'panels'; }      // phones: closed at first, then one at a time
