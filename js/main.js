@@ -113,17 +113,12 @@ function placeIons() {
   });
 }
 
-// ── Camera: on a fixed line behind the three ions ──
-const look = new THREE.Vector3();
+// ── Camera: on the axis behind the three ions ──
 function placeCamera() {
-  // A little above and left of the axis, so the three sit apart; on the axis while passing through the cone and the entrance plate's hole.
+  // Always on the axis and looking straight along it, from in front of the cone to the detector, so the quadrupole stays centered.
   // It never follows the ions sideways: all the motion on screen is theirs.
-  const c = Math.min(clock.at(state.t), D.exit + 3) - TRAIL, k = THREE.MathUtils.smoothstep(c, D.plateBack + .5, 12);
-  camera.position.set(-1.1 * k, 1.9 * k, -c); look.set(-.45 * k, .45 * k, -(c + 30));
-  // Come in from the upper left, and line up with the cone's hole just before it.
-  const off = 1 - THREE.MathUtils.smootherstep(c, START - TRAIL, D.tip - 3), ox = -24 * off, oy = 15 * off;
-  if (off > 0) { camera.position.x += ox; camera.position.y += oy; look.set(ox * .12, oy * .12, -THREE.MathUtils.lerp(c + 30, D.tip, Math.min(1, off * 3))); }
-  camera.lookAt(look);
+  const c = Math.min(clock.at(state.t), D.exit + 3) - TRAIL;
+  camera.position.set(0, 0, -c); camera.lookAt(0, 0, -(c + 30));
   shared.uCam.value.set(camera.position.x, camera.position.y, -camera.position.z);
   const camS = -camera.position.z;
   post.uniforms.uExposure.value = THREE.MathUtils.lerp(.95, 1.12, THREE.MathUtils.smoothstep(camS, D.plate, 4));
